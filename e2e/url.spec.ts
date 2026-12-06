@@ -22,7 +22,7 @@ test("URL mirrors state changes and Share copies the link", async ({ page, conte
   expect(params().get("fov")).toBe("60.0");
 
   await page.getByRole("button", { name: "Share" }).click();
-  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("lat=51.4769");
   expect(copied).toContain("t=");

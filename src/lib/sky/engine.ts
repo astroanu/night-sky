@@ -4,6 +4,7 @@ import { computeBodies, type BodyId, type BodyState } from "../astro/bodies";
 import { skyColor, starVisibility } from "./skycolor";
 import { cameraBasis, dragView, zoomView } from "./camera";
 import { bvToRgb, magToSize } from "./color";
+import { messierColor, parseMessier, type Messier, type RawMessier } from "./messier";
 import { pickObject, type Pickable } from "./pick";
 import type { ObjectRef } from "./describe";
 import { constellationSegments, parseStars, type Star, type RawConstellation, type RawStars } from "./catalog";
@@ -53,6 +54,18 @@ function makeLabel(text: string): THREE.Sprite {
   sprite.renderOrder = 10;
   return sprite;
 }
+
+const DSO_FRAG = /* glsl */ `
+  uniform float uFade;
+  varying vec3 vColor;
+  void main() {
+    float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
+    if (d > 1.0) discard;
+    float ring = smoothstep(0.6, 0.72, d) * (1.0 - smoothstep(0.86, 1.0, d));
+    float fill = (1.0 - d) * 0.18;
+    gl_FragColor = vec4(vColor * (ring * 0.9 + fill) * uFade, 1.0);
+  }
+`;
 
 const DISC_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -129,14 +142,16 @@ function makeDisc(mode: number): THREE.Mesh {
 export interface SkyData {
   stars: RawStars;
   constellations: RawConstellation[];
+  messier: RawMessier[];
 }
 
 export async function loadSkyData(): Promise<SkyData> {
-  const [stars, constellations] = await Promise.all([
+  const [stars, constellations, messier] = await Promise.all([
     fetch("/data/stars.json").then((r) => r.json()),
     fetch("/data/constellations.json").then((r) => r.json()),
+    fetch("/data/messier.json").then((r) => r.json()),
   ]);
-  return { stars, constellations };
+  return { stars, constellations, messier };
 }
 
 /** Owns the three.js scene and render loop. React never touches the scene. */
@@ -153,6 +168,9 @@ export class SkyEngine {
   private moonDisc = makeDisc(1);
   private ring = makeDisc(2);
   private stars: Star[] = [];
+  private messier: Messier[] = [];
+  private dsoPoints: THREE.Points;
+  private dsoMaterial: THREE.ShaderMaterial;
   private lastMatrix: ReturnType<typeof eqjToSceneMatrix> | null = null;
   private discPx = { Sun: 12, Moon: 11 };
   private bodies: BodyState[] = [];
@@ -208,6 +226,32 @@ export class SkyEngine {
     );
     this.lines.frustumCulled = false;
     this.sky.add(this.lines);
+
+    // Messier objects
+    this.messier = parseMessier(data.messier);
+    const dpos = new Float32Array(this.messier.length * 3);
+    const dcol = new Float32Array(this.messier.length * 3);
+    const dsize = new Float32Array(this.messier.length);
+    this.messier.forEach((m, i) => {
+      dpos.set(m.eqj, i * 3);
+      dcol.set(messierColor(m.type), i * 3);
+      dsize[i] = 12;
+    });
+    const dsoGeo = new THREE.BufferGeometry();
+    dsoGeo.setAttribute("position", new THREE.BufferAttribute(dpos, 3));
+    dsoGeo.setAttribute("aColor", new THREE.BufferAttribute(dcol, 3));
+    dsoGeo.setAttribute("aSize", new THREE.BufferAttribute(dsize, 1));
+    this.dsoMaterial = new THREE.ShaderMaterial({
+      vertexShader: STAR_VERT,
+      fragmentShader: DSO_FRAG,
+      uniforms: { uScale: { value: 1 }, uFade: { value: 1 } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.dsoPoints = new THREE.Points(dsoGeo, this.dsoMaterial);
+    this.dsoPoints.frustumCulled = false;
+    this.sky.add(this.dsoPoints);
 
     // Planets: one Points object, positions and sizes refreshed as time moves.
     this.planetGeo = new THREE.BufferGeometry();
@@ -281,12 +325,13 @@ export class SkyEngine {
     this.last = now;
     const store = useSkyStore.getState();
     store.advance(dt);
-    const { clock, view, location, showConstellations } = useSkyStore.getState();
+    const { clock, view, location, showConstellations, showMessier } = useSkyStore.getState();
 
     const m = eqjToSceneMatrix(new Date(clock.simMs), location.lat, location.lon);
     this.sky.matrix.set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     this.sky.matrixWorldNeedsUpdate = true;
     this.lines.visible = showConstellations;
+    this.dsoPoints.visible = showMessier;
     this.lastMatrix = m;
 
     const { forward, right, up } = cameraBasis(view);
@@ -301,6 +346,7 @@ export class SkyEngine {
     const scale = this.renderer.getPixelRatio() * Math.min(2.5, Math.sqrt(60 / view.fov));
     this.starMaterial.uniforms.uScale.value = scale;
     this.planetMaterial.uniforms.uScale.value = scale;
+    this.dsoMaterial.uniforms.uScale.value = scale;
 
     this.renderer.render(this.scene, this.camera);
     this.raf = requestAnimationFrame(this.frame);
@@ -343,6 +389,7 @@ export class SkyEngine {
     const planetVis = starVisibility(sunAlt + 6);
     this.starMaterial.uniforms.uFade.value = vis;
     this.planetMaterial.uniforms.uFade.value = planetVis;
+    this.dsoMaterial.uniforms.uFade.value = vis;
     (this.lines.material as THREE.LineBasicMaterial).opacity = 0.55 * vis;
 
     const degPerPx = fov / this.height;
@@ -381,6 +428,10 @@ export class SkyEngine {
       const star = this.stars.find((s) => s.id === ref.id);
       return star ? { dir: applyMat3(m, star.eqj), px: 10 } : null;
     }
+    if (ref.kind === "dso") {
+      const d = this.messier.find((x) => x.id === ref.id);
+      return d ? { dir: applyMat3(m, d.eqj), px: 12 } : null;
+    }
     const b = this.bodies.find((x) => x.id === ref.id);
     if (!b) return null;
     const px = ref.id === "Sun" ? this.discPx.Sun * 1.4 : ref.id === "Moon" ? this.discPx.Moon * 1.4 : 11;
@@ -411,6 +462,11 @@ export class SkyEngine {
       dir: applyMat3(m, s.eqj),
       mag: s.mag,
     }));
+    if (useSkyStore.getState().showMessier) {
+      for (const d of this.messier) {
+        items.push({ ref: { kind: "dso", id: d.id }, dir: applyMat3(m, d.eqj), mag: d.mag, extraRadius: 2 });
+      }
+    }
     for (const b of this.bodies) {
       items.push({
         ref: { kind: "body", id: b.id },

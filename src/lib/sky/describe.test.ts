@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseStars } from "./catalog";
+import { parseMessier } from "./messier";
 import {
   describeBody,
+  describeDso,
+  formatSize,
   describeObject,
   describeStar,
   formatAltAz,
@@ -76,11 +79,36 @@ describe("describeBody", () => {
   });
 });
 
+const m31 = parseMessier([
+  { id: "M31", name: "M31", desig: "NGC 224", type: "s", mag: 3.4, dim: "190x60", lon: 10.6751, lat: 41.2667 },
+])[0];
+
+describe("formatSize", () => {
+  it("formats arcminutes", () => {
+    expect(formatSize("190x60")).toBe("190′ × 60′");
+    expect(formatSize("13")).toBe("13′");
+    expect(formatSize("")).toBe("unknown");
+  });
+});
+
+describe("describeDso", () => {
+  it("describes M31 with its common name and type", () => {
+    const d = describeDso(m31, obs);
+    expect(d.title).toBe("M31 Andromeda Galaxy");
+    expect(d.subtitle).toBe("NGC 224");
+    expect(row(d, "Type")).toBe("Spiral galaxy");
+    expect(row(d, "Size")).toBe("190′ × 60′");
+    expect(row(d, "Now")).toMatch(/alt.*az/);
+  });
+});
+
 describe("describeObject", () => {
-  it("dispatches by kind and returns null for unknown stars", () => {
-    const stars = new Map([[sirius.id, sirius]]);
-    expect(describeObject({ kind: "star", id: sirius.id }, stars, obs)?.title).toBe("Sirius");
-    expect(describeObject({ kind: "star", id: 1 }, stars, obs)).toBeNull();
-    expect(describeObject({ kind: "body", id: "Mars" }, stars, obs)?.title).toBe("Mars");
+  it("dispatches by kind and returns null for unknown ids", () => {
+    const cat = { stars: new Map([[sirius.id, sirius]]), messier: new Map([[m31.id, m31]]) };
+    expect(describeObject({ kind: "star", id: sirius.id }, cat, obs)?.title).toBe("Sirius");
+    expect(describeObject({ kind: "star", id: 1 }, cat, obs)).toBeNull();
+    expect(describeObject({ kind: "body", id: "Mars" }, cat, obs)?.title).toBe("Mars");
+    expect(describeObject({ kind: "dso", id: "M31" }, cat, obs)?.title).toContain("Andromeda");
+    expect(describeObject({ kind: "dso", id: "M999" }, cat, obs)).toBeNull();
   });
 });

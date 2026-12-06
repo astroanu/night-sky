@@ -8,6 +8,7 @@ const browserOffset = (ms: number) => -new Date(ms).getTimezoneOffset();
 export default function InfoSheet() {
   const selected = useSkyStore((s) => s.selected);
   const stars = useSkyStore((s) => s.stars);
+  const messier = useSkyStore((s) => s.messier);
   const setSelected = useSkyStore((s) => s.setSelected);
   const lat = useSkyStore((s) => s.location.lat);
   const lon = useSkyStore((s) => s.location.lon);
@@ -16,7 +17,7 @@ export default function InfoSheet() {
 
   if (!selected) return null;
   const ms = bucket * 10_000;
-  const info = describeObject(selected, stars, { date: new Date(ms), lat, lon, offsetMin: browserOffset(ms) });
+  const info = describeObject(selected, { stars, messier }, { date: new Date(ms), lat, lon, offsetMin: browserOffset(ms) });
   if (!info) return null;
 
   return (

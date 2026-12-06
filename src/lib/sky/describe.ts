@@ -5,8 +5,12 @@ import { nextRiseSet } from "../astro/risetset";
 import { bvToClass } from "./color";
 import { formatDateTime } from "./format";
 import type { Star } from "./catalog";
+import { messierTypeName, type Messier } from "./messier";
 
-export type ObjectRef = { kind: "star"; id: number } | { kind: "body"; id: BodyId };
+export type ObjectRef =
+  | { kind: "star"; id: number }
+  | { kind: "body"; id: BodyId }
+  | { kind: "dso"; id: string };
 
 export interface Row {
   label: string;
@@ -119,8 +123,43 @@ export function describeBody(id: BodyId, obs: Observation): Description {
   return { title: id, subtitle: id === "Sun" || id === "Moon" ? "" : "Planet", rows };
 }
 
-export function describeObject(ref: ObjectRef, stars: Map<number, Star>, obs: Observation): Description | null {
+export function formatSize(dim: string): string {
+  const parts = dim.split("x").map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  if (parts.length === 0) return "unknown";
+  return parts.map((n) => `${n}′`).join(" × ");
+}
+
+export function describeDso(m: Messier, obs: Observation): Description {
+  const raHours = (Math.atan2(m.eqj[1], m.eqj[0]) * 12) / Math.PI;
+  const decDeg = (Math.asin(m.eqj[2]) * 180) / Math.PI;
+  const aa = sceneToAltAz(applyMat3(eqjToSceneMatrix(obs.date, obs.lat, obs.lon), m.eqj));
+  const rs = nextRiseSet({ kind: "fixed", raHours: (raHours + 24) % 24, decDeg }, obs.date, obs.lat, obs.lon);
+  return {
+    title: m.commonName ? `${m.id} ${m.commonName}` : m.id,
+    subtitle: m.desig,
+    rows: [
+      { label: "Type", value: messierTypeName(m.type) },
+      { label: "Magnitude", value: formatMagnitude(m.mag) },
+      { label: "Size", value: formatSize(m.dim) },
+      { label: "RA (J2000)", value: formatRa(raHours) },
+      { label: "Dec (J2000)", value: formatDec(decDeg) },
+      { label: "Now", value: formatAltAz(aa.altitude, aa.azimuth) },
+      ...riseSetRows(rs.rise, rs.set, obs.offsetMin),
+    ],
+  };
+}
+
+export interface Catalogs {
+  stars: Map<number, Star>;
+  messier: Map<string, Messier>;
+}
+
+export function describeObject(ref: ObjectRef, cat: Catalogs, obs: Observation): Description | null {
   if (ref.kind === "body") return describeBody(ref.id, obs);
-  const star = stars.get(ref.id);
+  if (ref.kind === "dso") {
+    const m = cat.messier.get(ref.id);
+    return m ? describeDso(m, obs) : null;
+  }
+  const star = cat.stars.get(ref.id);
   return star ? describeStar(star, obs) : null;
 }

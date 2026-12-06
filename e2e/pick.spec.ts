@@ -43,3 +43,36 @@ test("tapping a star opens its info sheet, and it can be closed", async ({ page 
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toHaveCount(0);
 });
+
+test("tapping a Messier object opens its sheet, and the Deep sky toggle hides it", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("canvas")?.dataset.ready === "true");
+
+  const when = new Date("2026-12-06T21:00:00Z");
+  // M31: RA 0h 42m 44s, Dec +41 16
+  const m31 = sceneToAltAz(applyMat3(eqjToSceneMatrix(when, LAT, LON), raDecToEqj(0.7122, 41.2667)));
+  expect(m31.altitude).toBeGreaterThan(20);
+
+  await page.evaluate(
+    ([t, yaw, pitch]) => {
+      const s = (window as unknown as { __skyStore: SkyStoreHook }).__skyStore.getState();
+      s.setClock((c: object) => ({ ...c, live: false, playing: false, simMs: t }));
+      s.setView({ yaw, pitch, fov: 5 });
+    },
+    [when.getTime(), m31.azimuth, m31.altitude] as const,
+  );
+  await page.waitForTimeout(200);
+
+  const box = (await page.getByTestId("sky").boundingBox())!;
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.click(center.x, center.y);
+  const sheet = page.getByTestId("info-sheet");
+  await expect(sheet.getByRole("heading")).toHaveText("M31 Andromeda Galaxy");
+  await expect(sheet).toContainText("Spiral galaxy");
+  await sheet.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("switch", { name: "Deep sky" }).click();
+  await expect(page.getByRole("switch", { name: "Deep sky" })).toHaveAttribute("aria-checked", "false");
+  await page.mouse.click(center.x, center.y);
+  await expect(sheet).toHaveCount(0);
+});

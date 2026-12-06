@@ -14,3 +14,19 @@ test("sky canvas boots without errors", async ({ page }) => {
   await page.screenshot({ path: "test-results/sky.png" });
   expect(errors).toEqual([]);
 });
+
+test("time controls change speed and direction", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("rate")).toHaveText("live");
+
+  await page.getByRole("button", { name: "Faster" }).click();
+  await expect(page.getByTestId("rate")).toHaveText("1m/s");
+  await page.getByRole("button", { name: "Reverse" }).click();
+  await expect(page.getByTestId("rate")).toHaveText("-1m/s");
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Now" }).click();
+  await expect(page.getByTestId("rate")).toHaveText("live");
+});

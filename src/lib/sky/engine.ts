@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { eqjToSceneMatrix } from "../astro/coords";
+import { altAzToScene, eqjToSceneMatrix } from "../astro/coords";
 import { cameraBasis, dragView, zoomView } from "./camera";
 import { bvToRgb, magToSize } from "./color";
 import { constellationSegments, parseStars, type RawConstellation, type RawStars } from "./catalog";
@@ -27,6 +27,27 @@ const STAR_FRAG = /* glsl */ `
     gl_FragColor = vec4(vColor * (core + halo), 1.0);
   }
 `;
+
+function makeLabel(text: string): THREE.Sprite {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d")!;
+  ctx.font = "bold 40px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#9fc79f";
+  ctx.fillText(text, 32, 34);
+  const mat = new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c),
+    sizeAttenuation: false,
+    depthTest: false,
+    transparent: true,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.setScalar(0.05);
+  sprite.renderOrder = 10;
+  return sprite;
+}
 
 export interface SkyData {
   stars: RawStars;
@@ -100,12 +121,44 @@ export class SkyEngine {
     this.lines.frustumCulled = false;
     this.sky.add(this.lines);
 
+    this.addHorizon();
     this.bindControls();
     this.resize();
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(canvas);
     this.disposers.push(() => ro.disconnect());
     this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /** Ground, horizon line and N/E/S/W labels, fixed in the scene frame. */
+  private addHorizon() {
+    const ground = new THREE.Mesh(
+      new THREE.SphereGeometry(0.9, 48, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x07090f, side: THREE.BackSide }),
+    );
+    this.scene.add(ground);
+
+    const ring: number[] = [];
+    for (let i = 0; i <= 128; i++) {
+      const a = (i / 128) * Math.PI * 2;
+      ring.push(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
+    }
+    const ringGeo = new THREE.BufferGeometry();
+    ringGeo.setAttribute("position", new THREE.Float32BufferAttribute(ring, 3));
+    this.scene.add(new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0x4a6a4a })));
+
+    const labels: Array<[string, number, number]> = [
+      ["N", 0, 0],
+      ["E", 90, 0],
+      ["S", 180, 0],
+      ["W", 270, 0],
+    ];
+    for (const [text, az] of labels) {
+      const v = altAzToScene(3, az);
+      const sprite = makeLabel(text);
+      sprite.position.set(v[0] * 0.85, v[1] * 0.85, v[2] * 0.85);
+      this.scene.add(sprite);
+    }
   }
 
   private resize() {

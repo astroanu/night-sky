@@ -2,9 +2,10 @@ import * as THREE from "three";
 import { altAzToScene, applyMat3, eqjToSceneMatrix, sceneToAltAz } from "../astro/coords";
 import { computeBodies, type BodyId, type BodyState } from "../astro/bodies";
 import { skyColor, starVisibility } from "./skycolor";
-import { cameraBasis, dragView, zoomView } from "./camera";
+import { cameraBasis, dragView, zoomView, type View } from "./camera";
 import { bvToRgb, magToSize } from "./color";
 import { messierColor, parseMessier, type Messier, type RawMessier } from "./messier";
+import { selectLabels, type LabelCandidate } from "./labels";
 import { pickObject, type Pickable } from "./pick";
 import type { ObjectRef } from "./describe";
 import { constellationSegments, parseStars, type Star, type RawConstellation, type RawStars } from "./catalog";
@@ -168,6 +169,10 @@ export class SkyEngine {
   private moonDisc = makeDisc(1);
   private ring = makeDisc(2);
   private stars: Star[] = [];
+  private namedStars: Star[] = [];
+  private labelLayer: HTMLDivElement;
+  private labelEls = new Map<string, HTMLDivElement>();
+  private starVis = 1;
   private messier: Messier[] = [];
   private dsoPoints: THREE.Points;
   private dsoMaterial: THREE.ShaderMaterial;
@@ -190,6 +195,7 @@ export class SkyEngine {
     // Stars
     const stars = parseStars(data.stars);
     this.stars = stars;
+    this.namedStars = stars.filter((x) => x.name);
     const pos = new Float32Array(stars.length * 3);
     const col = new Float32Array(stars.length * 3);
     const size = new Float32Array(stars.length);
@@ -270,6 +276,16 @@ export class SkyEngine {
     this.scene.add(this.sunDisc, this.moonDisc, this.ring);
     this.ring.visible = false;
 
+    this.labelLayer = document.createElement("div");
+    Object.assign(this.labelLayer.style, {
+      position: "absolute",
+      inset: "0",
+      pointerEvents: "none",
+      overflow: "hidden",
+    });
+    this.labelLayer.dataset.testid = "sky-labels";
+    canvas.parentElement?.appendChild(this.labelLayer);
+
     this.addHorizon();
     this.bindControls();
     this.resize();
@@ -343,6 +359,7 @@ export class SkyEngine {
     }
     this.updateBodies(clock.simMs, location, m, view.fov, right, up);
     this.updateRing(m, view.fov);
+    this.updateLabels(m, view, showMessier);
     const scale = this.renderer.getPixelRatio() * Math.min(2.5, Math.sqrt(60 / view.fov));
     this.starMaterial.uniforms.uScale.value = scale;
     this.planetMaterial.uniforms.uScale.value = scale;
@@ -386,6 +403,7 @@ export class SkyEngine {
     const bg = skyColor(sunAlt);
     this.renderer.setClearColor(new THREE.Color().setRGB(bg[0], bg[1], bg[2], THREE.SRGBColorSpace));
     const vis = starVisibility(sunAlt);
+    this.starVis = vis;
     const planetVis = starVisibility(sunAlt + 6);
     this.starMaterial.uniforms.uFade.value = vis;
     this.planetMaterial.uniforms.uFade.value = planetVis;
@@ -421,6 +439,51 @@ export class SkyEngine {
     mu.uniforms.uLight.value.set(lx, ly);
     mu.uniforms.uPhase.value = (moon.phaseAngle * Math.PI) / 180;
     (this.sunDisc.material as THREE.ShaderMaterial).uniforms.uFade.value = 1;
+  }
+
+  private updateLabels(m: NonNullable<typeof this.lastMatrix>, view: View, showMessier: boolean) {
+    const items: LabelCandidate[] = [];
+    if (this.starVis > 0.3) {
+      for (const s of this.namedStars) {
+        items.push({ key: `star-${s.id}`, text: s.name, dir: applyMat3(m, s.eqj), mag: s.mag });
+      }
+      if (showMessier) {
+        for (const d of this.messier) {
+          if (d.commonName) {
+            items.push({ key: `dso-${d.id}`, text: d.commonName, dir: applyMat3(m, d.eqj), mag: d.mag - 1.5 });
+          }
+        }
+      }
+    }
+    for (const b of this.bodies) {
+      const major = b.id !== "Uranus" && b.id !== "Neptune";
+      items.push({ key: `body-${b.id}`, text: b.id, dir: applyMat3(m, b.eqj), mag: Math.min(b.mag, 0), always: major });
+    }
+    const placed = selectLabels(items, view, this.width, this.height);
+    const used = new Set<string>();
+    for (const l of placed) {
+      used.add(l.key);
+      let el = this.labelEls.get(l.key);
+      if (!el) {
+        el = document.createElement("div");
+        Object.assign(el.style, {
+          position: "absolute",
+          left: "0",
+          top: "0",
+          font: "12px/14px system-ui, sans-serif",
+          color: "rgba(235,240,255,0.8)",
+          textShadow: "0 0 3px #000, 0 0 6px #000",
+          whiteSpace: "nowrap",
+        });
+        el.dataset.testid = "sky-label";
+        el.textContent = l.text;
+        this.labelLayer.appendChild(el);
+        this.labelEls.set(l.key, el);
+      }
+      el.style.display = "block";
+      el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`;
+    }
+    for (const [key, el] of this.labelEls) if (!used.has(key)) el.style.display = "none";
   }
 
   private direction(ref: ObjectRef, m: NonNullable<typeof this.lastMatrix>): { dir: [number, number, number]; px: number } | null {
@@ -553,6 +616,7 @@ export class SkyEngine {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.disposers.forEach((d) => d());
+    this.labelLayer.remove();
     this.renderer.dispose();
   }
 }

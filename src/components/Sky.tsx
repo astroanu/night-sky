@@ -28,5 +28,10 @@ export default function Sky() {
     };
   }, []);
 
-  return <canvas ref={ref} data-testid="sky" className="block h-full w-full touch-none" />;
+  // The engine adds a label layer next to the canvas, so give it a wrapper React leaves alone.
+  return (
+    <div className="absolute inset-0">
+      <canvas ref={ref} data-testid="sky" className="block h-full w-full touch-none" />
+    </div>
+  );
 }

@@ -11,13 +11,13 @@ Status key: [x] done, [ ] todo. Updated as work lands.
 7. [ ] Messier objects (constellation lines already done in step 3)
 8. [ ] Location: geolocation, IP fallback, city search
 9. [x] URL state, Share button, PWA (offline catalogs), metadata, OG image, icons, Vercel Analytics, about/credits page
-10. [ ] Deploy to Vercel (needs your account: see README) and check production behavior (IP headers, analytics)
+10. [x] Name labels for bright stars, planets, Sun, Moon, named Messier objects (collision-avoiding, zoom-dependent)
+11. [ ] Deploy to Vercel (needs your account: see README) and check production behavior (IP headers, analytics)
 
 ## Known gaps and follow-ups
 - Floating info windows (original request) are deferred. The sheet is a bottom sheet everywhere.
 - Stars are limited to magnitude < 5. Raise with `node scripts/build-data.mjs 6` (then check load time).
 - `/api/geocode` has no rate limiting. Add one (for example Vercel WAF or Upstash) before heavy traffic.
 - Open-Meteo free tier and Vercel Hobby are non-commercial.
-- Name labels on objects are not drawn yet (only N/E/S/W). Objects are identified by tapping.
 - Moon and planets recompute every 30 simulated seconds, not every frame.
 - Check the d3-celestial copyright notice wording on the About page before launch.

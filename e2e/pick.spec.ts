@@ -76,3 +76,29 @@ test("tapping a Messier object opens its sheet, and the Deep sky toggle hides it
   await page.mouse.click(center.x, center.y);
   await expect(sheet).toHaveCount(0);
 });
+
+test("labels name bright stars and planets, and hide at daytime", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("canvas")?.dataset.ready === "true");
+
+  const when = new Date("2026-12-06T23:00:00Z");
+  const sirius = sceneToAltAz(applyMat3(eqjToSceneMatrix(when, LAT, LON), raDecToEqj(6.7525, -16.7161)));
+  const setTimeAndView = (t: number, yaw: number, pitch: number, fov: number) =>
+    page.evaluate(
+      ([t, yaw, pitch, fov]) => {
+        const s = (window as unknown as { __skyStore: SkyStoreHook }).__skyStore.getState();
+        s.setClock((c: object) => ({ ...c, live: false, playing: false, simMs: t }));
+        s.setView({ yaw, pitch, fov });
+      },
+      [t, yaw, pitch, fov] as const,
+    );
+
+  await setTimeAndView(when.getTime(), sirius.azimuth, sirius.altitude, 30);
+  await expect(page.getByTestId("sky-label").filter({ hasText: "Sirius" })).toBeVisible();
+
+  // Local noon: star labels disappear with the stars.
+  const noon = Date.UTC(2026, 11, 6, 12, 0);
+  await setTimeAndView(noon, 180, 20, 60);
+  await expect(page.getByTestId("sky-label").filter({ hasText: "Sirius" })).toBeHidden();
+  await expect(page.getByTestId("sky-label").filter({ hasText: "Sun" })).toBeVisible();
+});

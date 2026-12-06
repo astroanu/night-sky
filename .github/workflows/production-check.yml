@@ -1,0 +1,25 @@
+name: Production check
+# Runs after Vercel reports a finished deployment. Only production deployments are checked.
+on:
+  deployment_status:
+
+jobs:
+  smoke:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://sky.openstage.link
+    steps:
+      - name: Page loads
+        run: curl -fsS --retry 5 --retry-delay 5 -o /dev/null "$SITE/"
+      - name: Manifest is served
+        run: curl -fsS "$SITE/manifest.webmanifest" | grep -q '"Night Sky"'
+      - name: Catalogs are served
+        run: |
+          curl -fsS "$SITE/data/stars.json" | grep -q Sirius
+          curl -fsS "$SITE/data/messier.json" | grep -q M31
+      - name: Location API answers
+        run: curl -fsS "$SITE/api/locate" | grep -q '"location"'
+      - name: City search answers
+        run: curl -fsS "$SITE/api/geocode?q=Amsterdam" | grep -q '"places"'

@@ -22,6 +22,14 @@ npm run e2e        # Playwright tests (own production build on port 3100, dist d
 - `src/app/api`: `/api/geocode` (Open-Meteo proxy) and `/api/locate` (Vercel IP headers).
 - Scene frame: x = east, y = up, z = south. Camera yaw 0 faces north.
 
+## Branching and pipelines
+- `main` is production and deploys to https://sky.openstage.link through the Vercel Git integration.
+- Work on a short-lived branch (`feat/...`, `fix/...`) and open a PR into `main`. Each PR gets a Vercel preview URL (protected by Vercel login).
+- CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and Playwright e2e on every PR and on `main`.
+- `main` is protected: changes need a PR and a passing `test` check. The repo owner can bypass in an emergency.
+- After each production deploy, `.github/workflows/production-check.yml` smoke-checks the live site (page, manifest, catalogs, both APIs).
+- Roll back from the Vercel dashboard (Deployments, Promote an older deployment) or `vercel rollback`.
+
 ## Deploy (Vercel)
 1. Import the GitHub repo in Vercel (framework: Next.js, no env vars needed).
 2. Analytics: Web Analytics is enabled on the project and only loads on production deployments (`VERCEL_ENV=production`).

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { analyticsEnabled } from "@/lib/analytics";
 import ServiceWorker from "@/components/ServiceWorker";
 import "./globals.css";
 
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {children}
         <ServiceWorker />
-        <Analytics />
+        {analyticsEnabled(process.env.VERCEL_ENV) && <Analytics />}
       </body>
     </html>
   );

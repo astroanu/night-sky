@@ -24,6 +24,6 @@ npm run e2e        # Playwright tests (own production build on port 3100, dist d
 
 ## Deploy (Vercel)
 1. Import the GitHub repo in Vercel (framework: Next.js, no env vars needed).
-2. Analytics: enable Web Analytics in the project settings.
+2. Analytics: Web Analytics is enabled on the project and only loads on production deployments (`VERCEL_ENV=production`).
 3. Check `/api/locate` on the deployed URL returns a location (needs Vercel IP headers).
 Hobby tier is non-commercial. Move to Pro before monetizing, and review the Open-Meteo terms.

@@ -155,6 +155,40 @@ export async function loadSkyData(): Promise<SkyData> {
   return { stars, constellations, messier };
 }
 
+/** Tileable grass: noisy green base with blade strokes, drawn once on a canvas. */
+function makeGrassTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d")!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = "#2f5a26";
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 5000; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const len = 4 + rnd() * 10;
+    const lean = (rnd() - 0.5) * 5;
+    g.strokeStyle = `hsl(${85 + rnd() * 45}, ${45 + rnd() * 25}%, ${16 + rnd() * 26}%)`;
+    g.lineWidth = 1 + rnd();
+    // Draw each blade at its wrapped copies so the tile has no seams.
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        g.beginPath();
+        g.moveTo(x + dx, y + dy);
+        g.lineTo(x + dx + lean, y + dy - len);
+        g.stroke();
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 /** Owns the three.js scene and render loop. React never touches the scene. */
 export class SkyEngine {
   private renderer: THREE.WebGLRenderer;
@@ -162,6 +196,10 @@ export class SkyEngine {
   private camera = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
   private sky = new THREE.Group();
   private lines: THREE.LineSegments;
+  private ground!: THREE.Mesh;
+  private groundMaterial!: THREE.MeshBasicMaterial;
+  /** Current ground opacity 0..1, eased toward the toggle. */
+  private groundOpacity = 1;
   private starMaterial: THREE.ShaderMaterial;
   private planetMaterial: THREE.ShaderMaterial;
   private planetGeo: THREE.BufferGeometry;
@@ -297,11 +335,21 @@ export class SkyEngine {
 
   /** Ground, horizon line and N/E/S/W labels, fixed in the scene frame. */
   private addHorizon() {
-    const ground = new THREE.Mesh(
-      new THREE.SphereGeometry(0.9, 48, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x07090f, side: THREE.BackSide }),
+    const grass = makeGrassTexture();
+    grass.repeat.set(32, 6);
+    this.groundMaterial = new THREE.MeshBasicMaterial({
+      map: grass,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.ground = new THREE.Mesh(
+      new THREE.SphereGeometry(0.9, 64, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      this.groundMaterial,
     );
-    this.scene.add(ground);
+    // After stars, planets and discs (<= 5) so it covers them, before labels (10).
+    this.ground.renderOrder = 8;
+    this.scene.add(this.ground);
 
     const ring: number[] = [];
     for (let i = 0; i <= 128; i++) {
@@ -347,6 +395,11 @@ export class SkyEngine {
     this.sky.matrix.set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     this.sky.matrixWorldNeedsUpdate = true;
     this.lines.visible = showConstellations;
+    const groundTarget = useSkyStore.getState().showGround ? 1 : 0;
+    this.groundOpacity += (groundTarget - this.groundOpacity) * Math.min(1, dt / 180);
+    if (Math.abs(groundTarget - this.groundOpacity) < 0.005) this.groundOpacity = groundTarget;
+    this.ground.visible = this.groundOpacity > 0;
+    this.groundMaterial.opacity = this.groundOpacity;
     this.dsoPoints.visible = showMessier;
     this.lastMatrix = m;
 
@@ -420,6 +473,8 @@ export class SkyEngine {
     this.planetMaterial.uniforms.uFade.value = planetVis;
     this.dsoMaterial.uniforms.uFade.value = vis;
     (this.lines.material as THREE.LineBasicMaterial).opacity = 0.55 * vis;
+    // Grass is lit by the sky: nearly black at night, full color by day.
+    this.groundMaterial.color.setScalar(0.1 + 0.9 * (1 - vis));
 
     const degPerPx = fov / this.height;
     const place = (mesh: THREE.Mesh, v: [number, number, number], radiusDeg: number, minPx: number, quadScale: number) => {
@@ -553,7 +608,7 @@ export class SkyEngine {
     // Objects below the horizon are hidden by the ground, so do not pick them.
     if (hit) {
       const d = this.direction(hit, m);
-      if (d && d.dir[1] < 0) return null;
+      if (d && d.dir[1] < 0 && useSkyStore.getState().showGround) return null;
     }
     return hit;
   }

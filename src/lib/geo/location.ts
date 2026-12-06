@@ -26,7 +26,7 @@ export function parseLocation(json: string | null): Location | null {
   }
 }
 
-export type LocationSource = "default" | "ip" | "geolocation" | "saved" | "manual";
+export type LocationSource = "default" | "ip" | "geolocation" | "saved" | "url" | "manual";
 
 /** Higher rank wins. A manual choice is never replaced by automatic detection. */
 export const LOCATION_RANK: Record<LocationSource, number> = {
@@ -34,5 +34,6 @@ export const LOCATION_RANK: Record<LocationSource, number> = {
   ip: 1,
   geolocation: 2,
   saved: 3,
-  manual: 4,
+  url: 4,
+  manual: 5,
 };

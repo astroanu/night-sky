@@ -1,5 +1,6 @@
 import InfoSheet from "@/components/InfoSheet";
 import LayerToggles from "@/components/LayerToggles";
+import UrlSync from "@/components/UrlSync";
 import LocationBootstrap from "@/components/LocationBootstrap";
 import LocationPicker from "@/components/LocationPicker";
 import Sky from "@/components/Sky";
@@ -9,6 +10,7 @@ export default function Home() {
   return (
     <main className="fixed inset-0 bg-[#03050d]">
       <Sky />
+      <UrlSync />
       <LocationBootstrap />
       <div className="pointer-events-none absolute left-0 top-0 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <LocationPicker />

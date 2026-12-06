@@ -15,7 +15,7 @@ Status key: [x] done, [ ] todo. Updated as work lands.
 11. [x] Production deploy live at https://sky.openstage.link (Web Analytics on, production only). Redeploy with `vercel deploy --prod`.
 
 ## Known gaps and follow-ups
-- Floating info windows (original request) are deferred. The sheet is a bottom sheet everywhere.
+- Floating info windows (original request) are deferred. The sheet sits top left everywhere, below an object search.
 - Stars are limited to magnitude < 5. Raise with `node scripts/build-data.mjs 6` (then check load time).
 - `/api/geocode` has no rate limiting. Add one (for example Vercel WAF or Upstash) before heavy traffic.
 - Open-Meteo free tier and Vercel Hobby are non-commercial.

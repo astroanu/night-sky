@@ -41,6 +41,21 @@ export function zoomView(view: View, factor: number): View {
   return normalizeView({ ...view, fov: view.fov / factor });
 }
 
+/**
+ * Move the view toward a scene-frame direction. t = 1 centers it exactly,
+ * smaller t eases toward it along the shortest yaw path.
+ */
+export function centerView(view: View, dir: Vec3, t = 1): View {
+  const targetYaw = Math.atan2(dir[0], -dir[2]) / DEG;
+  const targetPitch = Math.asin(clamp(dir[1], -1, 1)) / DEG;
+  const dYaw = ((((targetYaw - view.yaw) % 360) + 540) % 360) - 180;
+  return normalizeView({
+    ...view,
+    yaw: view.yaw + dYaw * t,
+    pitch: view.pitch + (targetPitch - view.pitch) * t,
+  });
+}
+
 export function cameraBasis(view: Pick<View, "yaw" | "pitch">): { forward: Vec3; right: Vec3; up: Vec3 } {
   const y = view.yaw * DEG;
   const p = view.pitch * DEG;

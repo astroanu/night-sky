@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { altAzToScene } from "../astro/coords";
-import { cameraBasis, dragView, normalizeView, projectToScreen, zoomView } from "./camera";
+import { cameraBasis, centerView, dragView, normalizeView, projectToScreen, zoomView } from "./camera";
 
 const view = { yaw: 0, pitch: 0, fov: 60 };
 
@@ -76,5 +76,18 @@ describe("projectToScreen", () => {
     const p = projectToScreen(altAzToScene(45, 90), v, 800, 600)!;
     expect(p.x).toBeCloseTo(400);
     expect(p.y).toBeCloseTo(300);
+  });
+});
+
+describe("centerView", () => {
+  it("centers exactly at t = 1", () => {
+    const v = centerView({ yaw: 10, pitch: 0, fov: 20 }, altAzToScene(40, 200));
+    expect(v.yaw).toBeCloseTo(200, 6);
+    expect(v.pitch).toBeCloseTo(40, 6);
+    expect(v.fov).toBe(20);
+  });
+  it("takes the short way around north", () => {
+    const v = centerView({ yaw: 350, pitch: 0, fov: 20 }, altAzToScene(0, 10), 0.5);
+    expect(v.yaw).toBeCloseTo(0, 6);
   });
 });

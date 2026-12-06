@@ -24,7 +24,7 @@ export default function InfoSheet() {
     <section
       data-testid="info-sheet"
       aria-label={`${info.title} details`}
-      className="pointer-events-auto max-h-[45vh] w-full max-w-md overflow-y-auto rounded-t-2xl rounded-b-xl bg-black/75 p-4 text-white shadow-xl backdrop-blur"
+      className="pointer-events-auto max-h-[50vh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl bg-black/75 p-4 text-white shadow-xl backdrop-blur"
     >
       <header className="mb-2 flex items-start justify-between gap-4">
         <div>

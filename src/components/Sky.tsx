@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { loadSkyData, SkyEngine } from "@/lib/sky/engine";
+import { parseStars } from "@/lib/sky/catalog";
 import { useSkyStore } from "@/store/sky";
 
 export default function Sky() {
@@ -14,6 +15,7 @@ export default function Sky() {
     let cancelled = false;
     loadSkyData().then((data) => {
       if (cancelled) return;
+      useSkyStore.getState().setStars(new Map(parseStars(data.stars).map((s) => [s.id, s])));
       engine = new SkyEngine(canvas, data);
       (window as unknown as { __skyStore: typeof useSkyStore }).__skyStore = useSkyStore; // e2e hook
       canvas.dataset.ready = "true";

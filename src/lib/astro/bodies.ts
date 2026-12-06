@@ -20,6 +20,8 @@ export interface BodyState {
   phaseAngle: number;
   /** Illuminated fraction 0..1. */
   illumination: number;
+  /** Distance from the observer in astronomical units. */
+  distanceAu: number;
 }
 
 export function computeBody(id: BodyId, date: Date, latDeg: number, lonDeg: number): BodyState {
@@ -36,6 +38,7 @@ export function computeBody(id: BodyId, date: Date, latDeg: number, lonDeg: numb
     angularRadius: ANGULAR_RADIUS[id] ?? 0,
     phaseAngle: ill.phase_angle,
     illumination: ill.phase_fraction,
+    distanceAu: eq.dist,
   };
 }
 

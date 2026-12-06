@@ -4,7 +4,9 @@ import { computeBodies, type BodyId, type BodyState } from "../astro/bodies";
 import { skyColor, starVisibility } from "./skycolor";
 import { cameraBasis, dragView, zoomView } from "./camera";
 import { bvToRgb, magToSize } from "./color";
-import { constellationSegments, parseStars, type RawConstellation, type RawStars } from "./catalog";
+import { pickObject, type Pickable } from "./pick";
+import type { ObjectRef } from "./describe";
+import { constellationSegments, parseStars, type Star, type RawConstellation, type RawStars } from "./catalog";
 import { useSkyStore } from "@/store/sky";
 
 const STAR_VERT = /* glsl */ `
@@ -71,7 +73,10 @@ const DISC_FRAG = /* glsl */ `
   void main() {
     float r = length(vUv);
     if (r > 1.0) discard;
-    if (uMode < 0.5) {
+    if (uMode > 1.5) {
+      float ring = smoothstep(0.7, 0.78, r) * (1.0 - smoothstep(0.88, 0.96, r));
+      gl_FragColor = vec4(vec3(0.45, 0.85, 1.0) * ring, 1.0);
+    } else if (uMode < 0.5) {
       float glow = pow(max(0.0, 1.0 - r), 2.0) * 0.8 * uFade;
       float disc = 1.0 - smoothstep(uDisc * 0.92, uDisc, r);
       vec3 c = vec3(1.0, 0.93, 0.7) * glow + vec3(1.0, 0.98, 0.9) * disc;
@@ -146,6 +151,10 @@ export class SkyEngine {
   private planetGeo: THREE.BufferGeometry;
   private sunDisc = makeDisc(0);
   private moonDisc = makeDisc(1);
+  private ring = makeDisc(2);
+  private stars: Star[] = [];
+  private lastMatrix: ReturnType<typeof eqjToSceneMatrix> | null = null;
+  private discPx = { Sun: 12, Moon: 11 };
   private bodies: BodyState[] = [];
   private bodiesAt = { ms: -Infinity, lat: 0, lon: 0 };
   private raf = 0;
@@ -162,6 +171,7 @@ export class SkyEngine {
 
     // Stars
     const stars = parseStars(data.stars);
+    this.stars = stars;
     const pos = new Float32Array(stars.length * 3);
     const col = new Float32Array(stars.length * 3);
     const size = new Float32Array(stars.length);
@@ -213,7 +223,8 @@ export class SkyEngine {
     planets.renderOrder = 4;
     this.sky.add(planets);
 
-    this.scene.add(this.sunDisc, this.moonDisc);
+    this.scene.add(this.sunDisc, this.moonDisc, this.ring);
+    this.ring.visible = false;
 
     this.addHorizon();
     this.bindControls();
@@ -276,6 +287,7 @@ export class SkyEngine {
     this.sky.matrix.set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     this.sky.matrixWorldNeedsUpdate = true;
     this.lines.visible = showConstellations;
+    this.lastMatrix = m;
 
     const { forward, right, up } = cameraBasis(view);
     this.camera.up.set(up[0], up[1], up[2]);
@@ -285,6 +297,7 @@ export class SkyEngine {
       this.camera.updateProjectionMatrix();
     }
     this.updateBodies(clock.simMs, location, m, view.fov, right, up);
+    this.updateRing(m, view.fov);
     const scale = this.renderer.getPixelRatio() * Math.min(2.5, Math.sqrt(60 / view.fov));
     this.starMaterial.uniforms.uScale.value = scale;
     this.planetMaterial.uniforms.uScale.value = scale;
@@ -343,6 +356,8 @@ export class SkyEngine {
       mesh.scale.set(quad, quad, 1);
       (mesh.material as THREE.ShaderMaterial).uniforms.uDisc.value = 1 / quadScale;
     };
+    this.discPx.Sun = Math.max(sun.angularRadius / degPerPx, 12);
+    this.discPx.Moon = Math.max(moon.angularRadius / degPerPx, 11);
     place(this.sunDisc, sunScene, sun.angularRadius, 12, 5);
     place(this.moonDisc, moonScene, moon.angularRadius, 11, 2.2);
 
@@ -361,20 +376,78 @@ export class SkyEngine {
     (this.sunDisc.material as THREE.ShaderMaterial).uniforms.uFade.value = 1;
   }
 
+  private direction(ref: ObjectRef, m: NonNullable<typeof this.lastMatrix>): { dir: [number, number, number]; px: number } | null {
+    if (ref.kind === "star") {
+      const star = this.stars.find((s) => s.id === ref.id);
+      return star ? { dir: applyMat3(m, star.eqj), px: 10 } : null;
+    }
+    const b = this.bodies.find((x) => x.id === ref.id);
+    if (!b) return null;
+    const px = ref.id === "Sun" ? this.discPx.Sun * 1.4 : ref.id === "Moon" ? this.discPx.Moon * 1.4 : 11;
+    return { dir: applyMat3(m, b.eqj), px: Math.max(px, 11) };
+  }
+
+  private updateRing(m: NonNullable<typeof this.lastMatrix>, fov: number) {
+    const sel = useSkyStore.getState().selected;
+    const hit = sel ? this.direction(sel, m) : null;
+    this.ring.visible = !!hit;
+    if (!hit) return;
+    const degPerPx = fov / this.height;
+    const dist = 0.95;
+    const radAng = (hit.px * degPerPx * Math.PI) / 180;
+    this.ring.position.set(hit.dir[0] * dist, hit.dir[1] * dist, hit.dir[2] * dist);
+    this.ring.quaternion.copy(this.camera.quaternion);
+    const quad = 2 * dist * Math.tan(radAng);
+    this.ring.scale.set(quad, quad, 1);
+  }
+
+  /** Object under a tap at CSS pixel (x, y) relative to the canvas, or null. */
+  private pickAt(x: number, y: number, touch: boolean): ObjectRef | null {
+    const m = this.lastMatrix;
+    if (!m) return null;
+    const { view } = useSkyStore.getState();
+    const items: Pickable<ObjectRef>[] = this.stars.map((s) => ({
+      ref: { kind: "star", id: s.id },
+      dir: applyMat3(m, s.eqj),
+      mag: s.mag,
+    }));
+    for (const b of this.bodies) {
+      items.push({
+        ref: { kind: "body", id: b.id },
+        dir: applyMat3(m, b.eqj),
+        mag: Math.min(b.mag, 0),
+        extraRadius: b.id === "Sun" ? this.discPx.Sun : b.id === "Moon" ? this.discPx.Moon : 4,
+      });
+    }
+    const hit = pickObject(items, view, this.width, this.height, x, y, touch ? 20 : 10);
+    // Objects below the horizon are hidden by the ground, so do not pick them.
+    if (hit) {
+      const d = this.direction(hit, m);
+      if (d && d.dir[1] < 0) return null;
+    }
+    return hit;
+  }
+
   private bindControls() {
     const el = this.canvas;
     const pointers = new Map<number, { x: number; y: number }>();
     let pinchDist = 0;
+    let tap: { x: number; y: number; t: number; ok: boolean } | null = null;
 
     const onDown = (e: PointerEvent) => {
       el.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 2) pinchDist = this.pinchDistance(pointers);
+      if (pointers.size === 1) tap = { x: e.clientX, y: e.clientY, t: performance.now(), ok: true };
+      if (pointers.size === 2) {
+        pinchDist = this.pinchDistance(pointers);
+        if (tap) tap.ok = false;
+      }
     };
     const onMove = (e: PointerEvent) => {
       const prev = pointers.get(e.pointerId);
       if (!prev) return;
       const st = useSkyStore.getState();
+      if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap.ok = false;
       if (pointers.size === 1) {
         st.setView(dragView(st.view, e.clientX - prev.x, e.clientY - prev.y, this.height));
       }
@@ -386,8 +459,15 @@ export class SkyEngine {
       }
     };
     const onUp = (e: PointerEvent) => {
+      const wasSingle = pointers.size === 1;
       pointers.delete(e.pointerId);
       pinchDist = 0;
+      if (e.type === "pointerup" && wasSingle && tap?.ok && performance.now() - tap.t < 500) {
+        const r = el.getBoundingClientRect();
+        const hit = this.pickAt(e.clientX - r.left, e.clientY - r.top, e.pointerType !== "mouse");
+        useSkyStore.getState().setSelected(hit);
+      }
+      if (pointers.size === 0) tap = null;
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();

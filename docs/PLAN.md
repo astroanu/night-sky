@@ -12,7 +12,7 @@ Status key: [x] done, [ ] todo. Updated as work lands.
 8. [ ] Location: geolocation, IP fallback, city search
 9. [x] URL state, Share button, PWA (offline catalogs), metadata, OG image, icons, Vercel Analytics, about/credits page
 10. [x] Name labels for bright stars, planets, Sun, Moon, named Messier objects (collision-avoiding, zoom-dependent)
-11. [ ] Deploy to Vercel (needs your account: see README) and check production behavior (IP headers, analytics)
+11. [ ] Production deploy. Preview deploy verified on Vercel (root, /api/locate IP headers, /api/geocode). Promote with `vercel deploy --prod`, then enable Web Analytics in project settings.
 
 ## Known gaps and follow-ups
 - Floating info windows (original request) are deferred. The sheet is a bottom sheet everywhere.

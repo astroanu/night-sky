@@ -10,3 +10,6 @@ npm test           # unit tests
 npm run typecheck
 npm run e2e        # Playwright smoke test
 ```
+
+## Data
+`npm run data` rebuilds `public/data/*.json` from d3-celestial (BSD-3-Clause). Pass a magnitude limit: `node scripts/build-data.mjs 6`.

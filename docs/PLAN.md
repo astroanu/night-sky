@@ -12,7 +12,7 @@ Status key: [x] done, [ ] todo. Updated as work lands.
 8. [ ] Location: geolocation, IP fallback, city search
 9. [x] URL state, Share button, PWA (offline catalogs), metadata, OG image, icons, Vercel Analytics, about/credits page
 10. [x] Name labels for bright stars, planets, Sun, Moon, named Messier objects (collision-avoiding, zoom-dependent)
-11. [ ] Production deploy. Preview deploy verified on Vercel (root, /api/locate IP headers, /api/geocode). Promote with `vercel deploy --prod`, then enable Web Analytics in project settings.
+11. [x] Production deploy live at https://sky.openstage.link (Web Analytics on, production only). Redeploy with `vercel deploy --prod`.
 
 ## Known gaps and follow-ups
 - Floating info windows (original request) are deferred. The sheet is a bottom sheet everywhere.

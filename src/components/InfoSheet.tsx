@@ -1,9 +1,8 @@
 "use client";
 
 import { useSkyStore } from "@/store/sky";
+import { tzOffsetMinutes } from "@/lib/geo/timezone";
 import { describeObject } from "@/lib/sky/describe";
-
-const browserOffset = (ms: number) => -new Date(ms).getTimezoneOffset();
 
 export default function InfoSheet() {
   const selected = useSkyStore((s) => s.selected);
@@ -12,12 +11,13 @@ export default function InfoSheet() {
   const setSelected = useSkyStore((s) => s.setSelected);
   const lat = useSkyStore((s) => s.location.lat);
   const lon = useSkyStore((s) => s.location.lon);
+  const tz = useSkyStore((s) => s.location.tz);
   // Details refresh every 10 sim-seconds, not every frame.
   const bucket = useSkyStore((s) => Math.floor(s.clock.simMs / 10_000));
 
   if (!selected) return null;
   const ms = bucket * 10_000;
-  const info = describeObject(selected, { stars, messier }, { date: new Date(ms), lat, lon, offsetMin: browserOffset(ms) });
+  const info = describeObject(selected, { stars, messier }, { date: new Date(ms), lat, lon, offsetMin: tzOffsetMinutes(ms, tz) });
   if (!info) return null;
 
   return (

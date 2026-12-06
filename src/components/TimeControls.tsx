@@ -1,15 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { tzOffsetMinutes } from "@/lib/geo/timezone";
 import { useSkyStore } from "@/store/sky";
 import { formatRate, reverse, setPlaying, setTime, stepSpeed } from "@/lib/sky/clock";
 import { formatDateTime, fromInputValue, toInputValue } from "@/lib/sky/format";
 
 const btn =
   "min-h-10 min-w-10 rounded-md bg-white/10 px-3 text-sm text-white hover:bg-white/20 active:bg-white/30 disabled:opacity-40";
-
-/** Offset in minutes east of UTC for the browser's zone at the given instant. */
-const browserOffset = (ms: number) => -new Date(ms).getTimezoneOffset();
 
 const noopSubscribe = () => () => {};
 /** False during SSR and hydration, true afterwards. Avoids time/timezone mismatches. */
@@ -25,8 +23,9 @@ export default function TimeControls() {
   const setClock = useSkyStore((s) => s.setClock);
   const goLive = useSkyStore((s) => s.goLive);
 
+  const tz = useSkyStore((s) => s.location.tz);
   const ms = second * 1000;
-  const off = browserOffset(ms);
+  const off = tzOffsetMinutes(ms, tz);
 
   return (
     <div

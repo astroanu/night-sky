@@ -8,6 +8,6 @@ Status key: [x] done, [ ] todo. Updated as work lands.
 4. [ ] Time engine and controls, horizon and labels
 5. [ ] Solar system bodies, Moon phase
 6. [ ] Picking and info sheet
-7. [ ] Constellations and Messier
+7. [ ] Messier objects (constellation lines already done in step 3)
 8. [ ] Location: geolocation, IP fallback, city search
 9. [ ] URL state, PWA, metadata, analytics, smoke test, deploy

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { altAzToScene, applyMat3, eqjToSceneMatrix, sceneToAltAz } from "../astro/coords";
 import { computeBodies, type BodyId, type BodyState } from "../astro/bodies";
 import { skyColor, starVisibility } from "./skycolor";
-import { cameraBasis, dragView, zoomView, type View } from "./camera";
+import { cameraBasis, centerView, dragView, zoomView, type View } from "./camera";
 import { bvToRgb, magToSize } from "./color";
 import { messierColor, parseMessier, type Messier, type RawMessier } from "./messier";
 import { selectLabels, type LabelCandidate } from "./labels";
@@ -341,7 +341,7 @@ export class SkyEngine {
     this.last = now;
     const store = useSkyStore.getState();
     store.advance(dt);
-    const { clock, view, location, showConstellations, showMessier } = useSkyStore.getState();
+    const { clock, location, showConstellations, showMessier } = useSkyStore.getState();
 
     const m = eqjToSceneMatrix(new Date(clock.simMs), location.lat, location.lon);
     this.sky.matrix.set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
@@ -349,6 +349,17 @@ export class SkyEngine {
     this.lines.visible = showConstellations;
     this.dsoPoints.visible = showMessier;
     this.lastMatrix = m;
+
+    const req = useSkyStore.getState().centerRequest;
+    if (req) {
+      const hit = this.direction(req, m);
+      if (hit) {
+        const st = useSkyStore.getState();
+        st.setView(centerView(st.view, hit.dir));
+      }
+      useSkyStore.getState().requestCenter(null);
+    }
+    const view = useSkyStore.getState().view;
 
     const { forward, right, up } = cameraBasis(view);
     this.camera.up.set(up[0], up[1], up[2]);
@@ -547,6 +558,15 @@ export class SkyEngine {
     return hit;
   }
 
+  /** Zoom, easing the selected object toward the screen center if there is one. */
+  private zoomBy(factor: number) {
+    const st = useSkyStore.getState();
+    let view = zoomView(st.view, factor);
+    const hit = st.selected && this.lastMatrix ? this.direction(st.selected, this.lastMatrix) : null;
+    if (hit) view = centerView(view, hit.dir, 0.35);
+    st.setView(view);
+  }
+
   private bindControls() {
     const el = this.canvas;
     const pointers = new Map<number, { x: number; y: number }>();
@@ -573,7 +593,7 @@ export class SkyEngine {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 2) {
         const d = this.pinchDistance(pointers);
-        if (pinchDist > 0) st.setView(zoomView(st.view, d / pinchDist));
+        if (pinchDist > 0) this.zoomBy(d / pinchDist);
         pinchDist = d;
       }
     };
@@ -590,8 +610,7 @@ export class SkyEngine {
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const st = useSkyStore.getState();
-      st.setView(zoomView(st.view, Math.exp(-e.deltaY * 0.0015)));
+      this.zoomBy(Math.exp(-e.deltaY * 0.0015));
     };
 
     el.addEventListener("pointerdown", onDown);

@@ -5,7 +5,7 @@ A public web app that draws the night sky like Stellarium.
 ## Product
 - Desktop and mobile equally.
 - First load: live "now" at 1x, playing, facing south, 60 deg FOV, 30 deg altitude.
-- Info is shown in one bottom sheet at a time (floating windows deferred).
+- Info is shown in one sheet at a time, top left under the location picker and object search (floating windows deferred). Search finds planets, Sun, Moon, Messier objects and named stars, and points the camera at the result. Zooming keeps the selected object centered.
 - Shareable URL: location, simulated time, selection, camera direction, FOV.
   Written with debounced `history.replaceState`. "Now" mode omits time.
 - Metadata and OG image, PWA with offline catalogs, Vercel Web Analytics.

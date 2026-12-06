@@ -14,6 +14,9 @@ interface SkyState {
   showConstellations: boolean;
   showMessier: boolean;
   selected: ObjectRef | null;
+  /** Set by search. The engine points the camera at it, then clears it. */
+  centerRequest: ObjectRef | null;
+  requestCenter: (o: ObjectRef | null) => void;
   stars: Map<number, Star>;
   messier: Map<string, Messier>;
   setView: (v: View) => void;
@@ -38,6 +41,8 @@ export const useSkyStore = create<SkyState>((set) => ({
   showConstellations: true,
   showMessier: true,
   selected: null,
+  centerRequest: null,
+  requestCenter: (centerRequest) => set({ centerRequest }),
   stars: new Map(),
   messier: new Map(),
   setView: (v) => set({ view: normalizeView(v) }),

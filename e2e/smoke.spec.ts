@@ -5,6 +5,9 @@ test("sky canvas boots without errors", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
+  // The analytics script only exists when hosted on Vercel.
+  await page.route("**/_vercel/**", (route) => route.fulfill({ status: 200, body: "" }));
+
   await page.goto("/");
   const canvas = page.getByTestId("sky");
   await expect(canvas).toHaveAttribute("data-ready", "true");

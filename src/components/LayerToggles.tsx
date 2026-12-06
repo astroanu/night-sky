@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { currentQuery } from "@/store/share";
 import { useSkyStore } from "@/store/sky";
@@ -40,6 +41,13 @@ export default function LayerToggles() {
       <button onClick={share} className="min-h-10 rounded-md bg-white/10 px-3 text-sm text-white hover:bg-white/20">
         {copied ? "Copied" : "Share"}
       </button>
+      <Link
+        href="/about"
+        aria-label="About and credits"
+        className="flex min-h-10 min-w-10 items-center justify-center rounded-md bg-white/10 text-sm text-white hover:bg-white/20"
+      >
+        ⓘ
+      </Link>
     </div>
   );
 }

@@ -21,3 +21,7 @@ Status key: [x] done, [ ] todo. Updated as work lands.
 - Open-Meteo free tier and Vercel Hobby are non-commercial.
 - Moon and planets recompute every 30 simulated seconds, not every frame.
 - Check the d3-celestial copyright notice wording on the About page before launch.
+
+## Delivery
+- Trunk-based: short-lived branches, PRs into `main`, `main` auto-deploys to https://sky.openstage.link.
+- `main` is protected (PR plus passing `test` check). Details in README under "Branching and pipelines".

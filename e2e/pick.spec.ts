@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { applyMat3, eqjToSceneMatrix, raDecToEqj, sceneToAltAz } from "../src/lib/astro/coords";
 
+interface SkyStoreHook {
+  getState(): {
+    setClock(fn: (c: object) => object): void;
+    setView(v: { yaw: number; pitch: number; fov: number }): void;
+  };
+}
+
 // The default location is Greenwich until geolocation or search changes it.
 const LAT = 51.4769;
 const LON = 0;
@@ -15,7 +22,7 @@ test("tapping a star opens its info sheet, and it can be closed", async ({ page 
 
   await page.evaluate(
     ([t, yaw, pitch]) => {
-      const s = (window as unknown as { __skyStore: { getState(): any } }).__skyStore.getState();
+      const s = (window as unknown as { __skyStore: SkyStoreHook }).__skyStore.getState();
       s.setClock((c: object) => ({ ...c, live: false, playing: false, simMs: t }));
       s.setView({ yaw, pitch, fov: 20 });
     },

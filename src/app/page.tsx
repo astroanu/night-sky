@@ -1,5 +1,6 @@
 import InfoSheet from "@/components/InfoSheet";
 import LayerToggles from "@/components/LayerToggles";
+import PersistPrefs from "@/components/PersistPrefs";
 import UrlSync from "@/components/UrlSync";
 import LocationBootstrap from "@/components/LocationBootstrap";
 import ObjectSearch from "@/components/ObjectSearch";
@@ -11,6 +12,7 @@ export default function Home() {
   return (
     <main className="fixed inset-0 bg-[#03050d]">
       <Sky />
+      <PersistPrefs />
       <UrlSync />
       <LocationBootstrap />
       <div className="pointer-events-none absolute left-0 top-0 flex max-h-full flex-col gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">

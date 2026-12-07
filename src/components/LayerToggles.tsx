@@ -28,6 +28,27 @@ const ICONS = {
       <circle cx="12" cy="12" r="1" fill="currentColor" />
     </>,
   ),
+  planets: svg(
+    <>
+      <circle cx="12" cy="12" r="5" />
+      <ellipse cx="12" cy="12" rx="10" ry="3" transform="rotate(-20 12 12)" />
+    </>,
+  ),
+  milkyWay: svg(
+    <>
+      <path d="M2 17c4-1 6-6 10-6s6 3 10 1" />
+      <path d="M2 12c4-1 6-6 10-6s6 3 10 1" />
+      <circle cx="7" cy="19" r="0.7" fill="currentColor" />
+      <circle cx="17" cy="16" r="0.7" fill="currentColor" />
+      <circle cx="12" cy="4" r="0.7" fill="currentColor" />
+    </>,
+  ),
+  daylight: svg(
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+    </>,
+  ),
   ground: svg(
     <>
       <path d="M2 20h20" />
@@ -70,12 +91,15 @@ function Toggle({ label, icon, on, onClick }: { label: string; icon: ReactNode; 
 }
 
 export default function LayerToggles() {
-  const showConstellations = useSkyStore((s) => s.showConstellations);
-  const showMessier = useSkyStore((s) => s.showMessier);
-  const showGround = useSkyStore((s) => s.showGround);
-  const toggleConstellations = useSkyStore((s) => s.toggleConstellations);
-  const toggleMessier = useSkyStore((s) => s.toggleMessier);
-  const toggleGround = useSkyStore((s) => s.toggleGround);
+  const layers = {
+    showConstellations: useSkyStore((s) => s.showConstellations),
+    showPlanets: useSkyStore((s) => s.showPlanets),
+    showMessier: useSkyStore((s) => s.showMessier),
+    showMilkyWay: useSkyStore((s) => s.showMilkyWay),
+    showDaylight: useSkyStore((s) => s.showDaylight),
+    showGround: useSkyStore((s) => s.showGround),
+  };
+  const toggle = useSkyStore((s) => s.toggleLayer);
   const [copied, setCopied] = useState(false);
   const share = async () => {
     const url = `${window.location.origin}${window.location.pathname}?${currentQuery()}`;
@@ -88,10 +112,13 @@ export default function LayerToggles() {
     }
   };
   return (
-    <div className="pointer-events-auto flex gap-2 rounded-xl bg-black/60 p-2 backdrop-blur" data-testid="layers">
-      <Toggle label="Constellation lines" icon={ICONS.lines} on={showConstellations} onClick={toggleConstellations} />
-      <Toggle label="Deep sky" icon={ICONS.deepSky} on={showMessier} onClick={toggleMessier} />
-      <Toggle label="Ground" icon={ICONS.ground} on={showGround} onClick={toggleGround} />
+    <div className="pointer-events-auto flex flex-col gap-2 rounded-xl sm:flex-row bg-black/60 p-2 backdrop-blur" data-testid="layers">
+      <Toggle label="Constellation lines" icon={ICONS.lines} on={layers.showConstellations} onClick={() => toggle("showConstellations")} />
+      <Toggle label="Planets" icon={ICONS.planets} on={layers.showPlanets} onClick={() => toggle("showPlanets")} />
+      <Toggle label="Deep sky" icon={ICONS.deepSky} on={layers.showMessier} onClick={() => toggle("showMessier")} />
+      <Toggle label="Milky Way" icon={ICONS.milkyWay} on={layers.showMilkyWay} onClick={() => toggle("showMilkyWay")} />
+      <Toggle label="Daylight" icon={ICONS.daylight} on={layers.showDaylight} onClick={() => toggle("showDaylight")} />
+      <Toggle label="Ground" icon={ICONS.ground} on={layers.showGround} onClick={() => toggle("showGround")} />
       <button
         onClick={share}
         aria-label={copied ? "Link copied" : "Share"}

@@ -15,7 +15,7 @@ A public web app that draws the night sky like Stellarium.
 - Data: d3-celestial (stars, lines, Messier), attribution page required.
 - astronomy-engine: bodies, rise/set, coordinate conversion.
 - Look: glow sprites, size from magnitude, color from B-V, Moon phase shader,
-  horizon with ground fill, N/E/S/W labels, name labels, constellation toggle.
+  horizon with ground fill, N/E/S/W labels, name labels. Toolbar toggles (constellation lines, planets, deep sky, Milky Way, daylight, ground) fade objects in and out. The last view, toggles and manually chosen location are saved in localStorage; a shared link overrides them. The Milky Way is a procedural shader band, not survey imagery.
 
 ## Controls
 - Play, pause, reverse, speed steps, "now", date/time picker.

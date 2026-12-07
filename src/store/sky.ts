@@ -5,6 +5,7 @@ import type { Star } from "@/lib/sky/catalog";
 import type { Messier } from "@/lib/sky/messier";
 import type { ObjectRef } from "@/lib/sky/describe";
 
+import type { LayerKey, Layers } from "@/lib/persist";
 import { GREENWICH, LOCATION_RANK, type Location, type LocationSource } from "@/lib/geo/location";
 
 interface SkyState {
@@ -14,6 +15,11 @@ interface SkyState {
   showConstellations: boolean;
   showMessier: boolean;
   showGround: boolean;
+  showPlanets: boolean;
+  showMilkyWay: boolean;
+  showDaylight: boolean;
+  toggleLayer: (k: LayerKey) => void;
+  setLayers: (l: Partial<Layers>) => void;
   selected: ObjectRef | null;
   /** Set by search. The engine points the camera at it, then clears it. */
   centerRequest: ObjectRef | null;
@@ -43,6 +49,11 @@ export const useSkyStore = create<SkyState>((set) => ({
   showConstellations: true,
   showMessier: true,
   showGround: true,
+  showPlanets: true,
+  showMilkyWay: true,
+  showDaylight: true,
+  toggleLayer: (k) => set((s) => ({ [k]: !s[k] })),
+  setLayers: (l) => set(l),
   selected: null,
   centerRequest: null,
   requestCenter: (centerRequest) => set({ centerRequest }),

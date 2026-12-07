@@ -16,6 +16,18 @@ export default function LocationPicker() {
   const seq = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Focus once the panel is interactive (it is inert while closed).
+  useEffect(() => {
+    if (!open) return;
+    // Visibility flips on the first transition frame, so retry briefly until focus sticks.
+    let tries = 0;
+    const id = window.setInterval(() => {
+      inputRef.current?.focus({ preventScroll: true });
+      if (document.activeElement === inputRef.current || ++tries > 20) window.clearInterval(id);
+    }, 25);
+    return () => window.clearInterval(id);
+  }, [open]);
+
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) return;
@@ -58,11 +70,7 @@ export default function LocationPicker() {
   return (
     <div className="pointer-events-auto w-72 max-w-[calc(100vw-1.5rem)]" data-testid="location-picker">
       <button
-        onClick={() => {
-          setOpen((o) => !o);
-          // Focus after the panel becomes interactive.
-          window.setTimeout(() => inputRef.current?.focus(), 30);
-        }}
+        onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="flex min-h-10 w-full items-center gap-2 rounded-xl bg-black/60 px-3 text-left text-sm text-white backdrop-blur hover:bg-black/70"
       >

@@ -69,28 +69,17 @@ export default function InfoSheet() {
           ×
         </button>
       </header>
-      {wiki && (
-        <a
-          href={wiki.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="wiki-link"
-          className="mb-2 block overflow-hidden rounded-lg bg-white/5 hover:bg-white/10"
-        >
-          {wiki.image && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={wiki.image}
-              alt={wiki.title}
-              width={wiki.imageWidth ?? undefined}
-              height={wiki.imageHeight ?? undefined}
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="max-h-36 w-full object-cover"
-            />
-          )}
-          <span className="block px-2 py-1 text-xs text-sky-300">Read on Wikipedia ↗</span>
-        </a>
+      {wiki?.image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={wiki.image}
+          alt={wiki.title}
+          width={wiki.imageWidth ?? undefined}
+          height={wiki.imageHeight ?? undefined}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="mb-2 max-h-36 w-full rounded-lg object-cover"
+        />
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         {info.rows.map((r) => (
@@ -100,6 +89,17 @@ export default function InfoSheet() {
           </div>
         ))}
       </dl>
+      {wiki && (
+        <a
+          href={wiki.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="wiki-link"
+          className="mt-3 block rounded-md bg-white/10 px-2 py-1.5 text-center text-xs text-sky-300 hover:bg-white/20"
+        >
+          Read on Wikipedia ↗
+        </a>
+      )}
     </section>
   );
 }

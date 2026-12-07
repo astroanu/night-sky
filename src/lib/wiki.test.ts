@@ -41,6 +41,10 @@ describe("normalizeSummary", () => {
       image: "https://upload.wikimedia.org/x.jpg", imageWidth: 320, imageHeight: 200,
     });
   });
+  it("accepts the thumb.wikimedia.org host the API actually returns", () => {
+    const thumb = { ...ok, thumbnail: { source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Mars.png/330px-Mars.png", width: 330, height: 330 } };
+    expect(normalizeSummary(thumb)?.image).toContain("thumb.wikimedia.org");
+  });
   it("allows pages without an image", () => {
     expect(normalizeSummary({ ...ok, thumbnail: undefined })?.image).toBeNull();
   });

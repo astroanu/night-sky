@@ -14,6 +14,19 @@ export default function LocationPicker() {
   const [places, setPlaces] = useState<Place[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const seq = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Focus once the panel is interactive (it is inert while closed).
+  useEffect(() => {
+    if (!open) return;
+    // Visibility flips on the first transition frame, so retry briefly until focus sticks.
+    let tries = 0;
+    const id = window.setInterval(() => {
+      inputRef.current?.focus({ preventScroll: true });
+      if (document.activeElement === inputRef.current || ++tries > 20) window.clearInterval(id);
+    }, 25);
+    return () => window.clearInterval(id);
+  }, [open]);
 
   useEffect(() => {
     const q = query.trim();
@@ -64,10 +77,17 @@ export default function LocationPicker() {
         <span aria-hidden>📍</span>
         <span className="truncate" data-testid="location-label">{location.label}</span>
       </button>
-      {open && (
-        <div className="mt-2 rounded-xl bg-black/75 p-3 text-white backdrop-blur">
+      {/* Always mounted so the panel can slide: grid rows animate 0fr to 1fr. */}
+      <div
+        inert={!open}
+        className={`grid transition-[grid-template-rows,opacity,margin,visibility] duration-250 ease-out motion-reduce:transition-none ${
+          open ? "mt-2 grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="overflow-hidden rounded-xl">
+        <div className="bg-black/75 p-3 text-white backdrop-blur">
           <input
-            autoFocus
+            ref={inputRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -98,7 +118,8 @@ export default function LocationPicker() {
             Use my location
           </button>
         </div>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

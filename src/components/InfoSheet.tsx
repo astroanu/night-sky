@@ -64,7 +64,7 @@ export default function InfoSheet() {
         <button
           aria-label="Close"
           onClick={() => setSelected(null)}
-          className="min-h-10 min-w-10 rounded-md bg-white/10 text-lg hover:bg-white/20"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-sm leading-none hover:bg-white/20"
         >
           ×
         </button>

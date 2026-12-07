@@ -9,6 +9,8 @@ import { selectLabels, type LabelCandidate } from "./labels";
 import { pickObject, type Pickable } from "./pick";
 import type { ObjectRef } from "./describe";
 import { constellationSegments, parseStars, type Star, type RawConstellation, type RawStars } from "./catalog";
+import { makeMilkyWay } from "./milkyway";
+import { LAYER_KEYS, type LayerKey } from "@/lib/persist";
 import { useSkyStore } from "@/store/sky";
 
 const STAR_VERT = /* glsl */ `
@@ -198,8 +200,10 @@ export class SkyEngine {
   private lines: THREE.LineSegments;
   private ground!: THREE.Mesh;
   private groundMaterial!: THREE.MeshBasicMaterial;
-  /** Current ground opacity 0..1, eased toward the toggle. */
-  private groundOpacity = 1;
+  /** Current visibility 0..1 of each layer, eased toward its toggle. */
+  private fade = Object.fromEntries(LAYER_KEYS.map((k) => [k, 1])) as Record<LayerKey, number>;
+  private milkyWay = makeMilkyWay();
+  private planetPoints!: THREE.Points;
   private starMaterial: THREE.ShaderMaterial;
   private planetMaterial: THREE.ShaderMaterial;
   private planetGeo: THREE.BufferGeometry;
@@ -309,7 +313,9 @@ export class SkyEngine {
     const planets = new THREE.Points(this.planetGeo, this.planetMaterial);
     planets.frustumCulled = false;
     planets.renderOrder = 4;
+    this.planetPoints = planets;
     this.sky.add(planets);
+    this.sky.add(this.milkyWay);
 
     this.scene.add(this.sunDisc, this.moonDisc, this.ring);
     this.ring.visible = false;
@@ -389,18 +395,24 @@ export class SkyEngine {
     this.last = now;
     const store = useSkyStore.getState();
     store.advance(dt);
-    const { clock, location, showConstellations, showMessier } = useSkyStore.getState();
+    const { clock, location } = useSkyStore.getState();
 
     const m = eqjToSceneMatrix(new Date(clock.simMs), location.lat, location.lon);
     this.sky.matrix.set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
     this.sky.matrixWorldNeedsUpdate = true;
-    this.lines.visible = showConstellations;
-    const groundTarget = useSkyStore.getState().showGround ? 1 : 0;
-    this.groundOpacity += (groundTarget - this.groundOpacity) * Math.min(1, dt / 180);
-    if (Math.abs(groundTarget - this.groundOpacity) < 0.005) this.groundOpacity = groundTarget;
-    this.ground.visible = this.groundOpacity > 0;
-    this.groundMaterial.opacity = this.groundOpacity;
-    this.dsoPoints.visible = showMessier;
+    const st0 = useSkyStore.getState();
+    const k = Math.min(1, dt / 180);
+    for (const key of LAYER_KEYS) {
+      const target = st0[key] ? 1 : 0;
+      const f = this.fade[key] + (target - this.fade[key]) * k;
+      this.fade[key] = Math.abs(target - f) < 0.005 ? target : f;
+    }
+    this.lines.visible = this.fade.showConstellations > 0;
+    this.dsoPoints.visible = this.fade.showMessier > 0;
+    this.planetPoints.visible = this.fade.showPlanets > 0;
+    this.milkyWay.visible = this.fade.showMilkyWay > 0;
+    this.ground.visible = this.fade.showGround > 0;
+    this.groundMaterial.opacity = this.fade.showGround;
     this.lastMatrix = m;
 
     const req = useSkyStore.getState().centerRequest;
@@ -423,7 +435,7 @@ export class SkyEngine {
     }
     this.updateBodies(clock.simMs, location, m, view.fov, right, up);
     this.updateRing(m, view.fov);
-    this.updateLabels(m, view, showMessier);
+    this.updateLabels(m, view);
     const scale = this.renderer.getPixelRatio() * Math.min(2.5, Math.sqrt(60 / view.fov));
     this.starMaterial.uniforms.uScale.value = scale;
     this.planetMaterial.uniforms.uScale.value = scale;
@@ -464,15 +476,20 @@ export class SkyEngine {
     const moonScene = applyMat3(m, moon.eqj);
     const sunAlt = sceneToAltAz(sunScene).altitude;
 
-    const bg = skyColor(sunAlt);
+    // Daylight off keeps the sky at night; the blend fades between the two.
+    const day = this.fade.showDaylight;
+    const night = skyColor(-30);
+    const real = skyColor(sunAlt);
+    const bg = [0, 1, 2].map((i) => night[i] + (real[i] - night[i]) * day);
     this.renderer.setClearColor(new THREE.Color().setRGB(bg[0], bg[1], bg[2], THREE.SRGBColorSpace));
-    const vis = starVisibility(sunAlt);
+    const vis = 1 - day * (1 - starVisibility(sunAlt));
     this.starVis = vis;
-    const planetVis = starVisibility(sunAlt + 6);
+    const planetVis = 1 - day * (1 - starVisibility(sunAlt + 6));
     this.starMaterial.uniforms.uFade.value = vis;
-    this.planetMaterial.uniforms.uFade.value = planetVis;
-    this.dsoMaterial.uniforms.uFade.value = vis;
-    (this.lines.material as THREE.LineBasicMaterial).opacity = 0.55 * vis;
+    this.planetMaterial.uniforms.uFade.value = planetVis * this.fade.showPlanets;
+    this.dsoMaterial.uniforms.uFade.value = vis * this.fade.showMessier;
+    (this.milkyWay.material as THREE.ShaderMaterial).uniforms.uFade.value = vis * vis * this.fade.showMilkyWay;
+    (this.lines.material as THREE.LineBasicMaterial).opacity = 0.55 * vis * this.fade.showConstellations;
     // Grass is lit by the sky: nearly black at night, full color by day.
     this.groundMaterial.color.setScalar(0.1 + 0.9 * (1 - vis));
 
@@ -507,7 +524,8 @@ export class SkyEngine {
     (this.sunDisc.material as THREE.ShaderMaterial).uniforms.uFade.value = 1;
   }
 
-  private updateLabels(m: NonNullable<typeof this.lastMatrix>, view: View, showMessier: boolean) {
+  private updateLabels(m: NonNullable<typeof this.lastMatrix>, view: View) {
+    const showMessier = this.fade.showMessier > 0;
     const items: LabelCandidate[] = [];
     if (this.starVis > 0.3) {
       for (const s of this.namedStars) {
@@ -522,6 +540,7 @@ export class SkyEngine {
       }
     }
     for (const b of this.bodies) {
+      if (b.id !== "Sun" && b.id !== "Moon" && this.fade.showPlanets === 0) continue;
       const major = b.id !== "Uranus" && b.id !== "Neptune";
       items.push({ key: `body-${b.id}`, text: b.id, dir: applyMat3(m, b.eqj), mag: Math.min(b.mag, 0), always: major });
     }
@@ -547,6 +566,8 @@ export class SkyEngine {
         this.labelEls.set(l.key, el);
       }
       el.style.display = "block";
+      const planet = l.key.startsWith("body-") && l.key !== "body-Sun" && l.key !== "body-Moon";
+      el.style.opacity = String(l.key.startsWith("dso-") ? this.fade.showMessier : planet ? this.fade.showPlanets : 1);
       el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`;
     }
     for (const [key, el] of this.labelEls) if (!used.has(key)) el.style.display = "none";
@@ -597,6 +618,7 @@ export class SkyEngine {
       }
     }
     for (const b of this.bodies) {
+      if (b.id !== "Sun" && b.id !== "Moon" && !useSkyStore.getState().showPlanets) continue;
       items.push({
         ref: { kind: "body", id: b.id },
         dir: applyMat3(m, b.eqj),

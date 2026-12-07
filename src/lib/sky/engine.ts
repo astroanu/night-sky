@@ -64,9 +64,9 @@ const DSO_FRAG = /* glsl */ `
   void main() {
     float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
     if (d > 1.0) discard;
-    float ring = smoothstep(0.6, 0.72, d) * (1.0 - smoothstep(0.86, 1.0, d));
-    float fill = (1.0 - d) * 0.18;
-    gl_FragColor = vec4(vColor * (ring * 0.9 + fill) * uFade, 1.0);
+    float ring = smoothstep(0.8, 0.84, d) * (1.0 - smoothstep(0.88, 0.92, d));
+    float fill = (1.0 - d) * 0.1;
+    gl_FragColor = vec4(vColor * (ring * 0.4 + fill) * uFade, 1.0);
   }
 `;
 
@@ -85,13 +85,22 @@ const DISC_FRAG = /* glsl */ `
   uniform vec2 uLight;
   uniform float uPhase;
   uniform float uFade;
+  uniform float uTime;
   varying vec2 vUv;
   void main() {
     float r = length(vUv);
     if (r > 1.0) discard;
     if (uMode > 1.5) {
-      float ring = smoothstep(0.7, 0.78, r) * (1.0 - smoothstep(0.88, 0.96, r));
-      gl_FragColor = vec4(vec3(0.45, 0.85, 1.0) * ring, 1.0);
+      // Thin green crosshair: four arms that breathe in and out while the reticle slowly turns.
+      float a = uTime * 0.7;
+      vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * vUv;
+      float inner = 0.42 + 0.06 * sin(uTime * 3.0);
+      float len = 0.34;
+      float w = 0.02;
+      float armX = (1.0 - smoothstep(w, w * 1.8, abs(q.y))) * step(inner, abs(q.x)) * (1.0 - step(inner + len, abs(q.x)));
+      float armY = (1.0 - smoothstep(w, w * 1.8, abs(q.x))) * step(inner, abs(q.y)) * (1.0 - step(inner + len, abs(q.y)));
+      float pulse = 0.75 + 0.25 * sin(uTime * 3.0);
+      gl_FragColor = vec4(vec3(0.25, 1.0, 0.4) * max(armX, armY) * pulse, 1.0);
     } else if (uMode < 0.5) {
       float glow = pow(max(0.0, 1.0 - r), 2.0) * 0.8 * uFade;
       float disc = 1.0 - smoothstep(uDisc * 0.92, uDisc, r);
@@ -131,6 +140,7 @@ function makeDisc(mode: number): THREE.Mesh {
       uLight: { value: new THREE.Vector2(0, 1) },
       uPhase: { value: 0 },
       uFade: { value: 1 },
+      uTime: { value: 0 },
     },
     transparent: true,
     depthWrite: false,
@@ -598,8 +608,9 @@ export class SkyEngine {
     const radAng = (hit.px * degPerPx * Math.PI) / 180;
     this.ring.position.set(hit.dir[0] * dist, hit.dir[1] * dist, hit.dir[2] * dist);
     this.ring.quaternion.copy(this.camera.quaternion);
-    const quad = 2 * dist * Math.tan(radAng);
+    const quad = 2 * dist * Math.tan(radAng) * 2.2;
     this.ring.scale.set(quad, quad, 1);
+    (this.ring.material as THREE.ShaderMaterial).uniforms.uTime.value = performance.now() / 1000;
   }
 
   /** Object under a tap at CSS pixel (x, y) relative to the canvas, or null. */

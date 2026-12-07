@@ -34,6 +34,8 @@ const TITLE = /^[\p{L}\p{N} .,'()\-–]{1,80}$/u;
 /** Only plain article titles go to the proxy. */
 export const isValidTitle = (t: string) => TITLE.test(t);
 
+const IMAGE_HOSTS = ["https://upload.wikimedia.org/", "https://thumb.wikimedia.org/"];
+
 interface RawSummary {
   type?: string;
   title?: string;
@@ -48,7 +50,7 @@ export function normalizeSummary(raw: unknown): WikiSummary | null {
   const url = r.content_urls?.desktop?.page;
   if (typeof url !== "string" || !url.startsWith("https://en.wikipedia.org/")) return null;
   const src = r.thumbnail?.source;
-  const image = typeof src === "string" && src.startsWith("https://upload.wikimedia.org/") ? src : null;
+  const image = typeof src === "string" && IMAGE_HOSTS.some((h) => src.startsWith(h)) ? src : null;
   return {
     title: r.title,
     url,

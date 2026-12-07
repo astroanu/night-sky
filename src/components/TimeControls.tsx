@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import Tip from "./Tip";
 import { tzOffsetMinutes } from "@/lib/geo/timezone";
 import { useSkyStore } from "@/store/sky";
 import { formatRate, reverse, setPlaying, setTime, stepSpeed } from "@/lib/sky/clock";
@@ -32,28 +33,31 @@ export default function TimeControls() {
       data-testid="time-controls"
       className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl bg-black/60 p-2 backdrop-blur"
     >
-      <button className={btn} aria-label="Reverse" onClick={() => setClock(reverse)}>
+      <Tip label="Reverse time direction" side="top"><button className={btn} aria-label="Reverse" onClick={() => setClock(reverse)}>
         ⇄
-      </button>
-      <button className={btn} aria-label="Slower" onClick={() => setClock((c) => stepSpeed(c, -1))}>
+      </button></Tip>
+      <Tip label="Slower" side="top"><button className={btn} aria-label="Slower" onClick={() => setClock((c) => stepSpeed(c, -1))}>
         −
-      </button>
-      <button
-        className={btn}
-        aria-label={playing ? "Pause" : "Play"}
-        onClick={() => setClock((c) => setPlaying(c, !c.playing))}
-      >
-        {playing ? "❚❚" : "▶"}
-      </button>
-      <button className={btn} aria-label="Faster" onClick={() => setClock((c) => stepSpeed(c, 1))}>
+      </button></Tip>
+      <Tip label={playing ? "Pause" : "Play"} side="top">
+        <button
+          className={btn}
+          aria-label={playing ? "Pause" : "Play"}
+          onClick={() => setClock((c) => setPlaying(c, !c.playing))}
+        >
+          {playing ? "❚❚" : "▶"}
+        </button>
+      </Tip>
+      <Tip label="Faster" side="top"><button className={btn} aria-label="Faster" onClick={() => setClock((c) => stepSpeed(c, 1))}>
         +
-      </button>
+      </button></Tip>
       <span className="w-16 text-center font-mono text-xs text-white/80" data-testid="rate">
         {live ? "live" : formatRate(rate)}
       </span>
-      <button className={btn} onClick={goLive} disabled={live}>
+      <Tip label="Jump to the current time" side="top"><button className={btn} onClick={goLive} disabled={live}>
         Now
-      </button>
+      </button></Tip>
+      <Tip label="Pick a date and time" side="top">
       <input
         type="datetime-local"
         aria-label="Date and time"
@@ -64,6 +68,7 @@ export default function TimeControls() {
           if (t !== null) setClock((c) => setTime(c, t));
         }}
       />
+      </Tip>
       <span className="w-full text-center font-mono text-xs text-white/60 sm:w-auto" data-testid="clock-text">
         {mounted ? formatDateTime(ms, off) : "\u00a0"}
       </span>

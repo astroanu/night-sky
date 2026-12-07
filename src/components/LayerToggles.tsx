@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import Tip from "./Tip";
 import { currentQuery } from "@/store/share";
 import { useSkyStore } from "@/store/sky";
 
@@ -77,16 +78,17 @@ const base = "flex min-h-10 min-w-10 items-center justify-center rounded-md hove
 
 function Toggle({ label, icon, on, onClick }: { label: string; icon: ReactNode; on: boolean; onClick: () => void }) {
   return (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={`${base} ${on ? "bg-sky-500/40 text-white" : "bg-white/10 text-white/60"}`}
-    >
-      {icon}
-    </button>
+    <Tip label={label}>
+      <button
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        onClick={onClick}
+        className={`${base} ${on ? "bg-sky-500/40 text-white" : "bg-white/10 text-white/60"}`}
+      >
+        {icon}
+      </button>
+    </Tip>
   );
 }
 
@@ -119,17 +121,16 @@ export default function LayerToggles() {
       <Toggle label="Milky Way" icon={ICONS.milkyWay} on={layers.showMilkyWay} onClick={() => toggle("showMilkyWay")} />
       <Toggle label="Daylight" icon={ICONS.daylight} on={layers.showDaylight} onClick={() => toggle("showDaylight")} />
       <Toggle label="Ground" icon={ICONS.ground} on={layers.showGround} onClick={() => toggle("showGround")} />
-      <button
-        onClick={share}
-        aria-label={copied ? "Link copied" : "Share"}
-        title={copied ? "Link copied" : "Share link"}
-        className={`${base} bg-white/10 text-white`}
-      >
-        {copied ? ICONS.check : ICONS.share}
-      </button>
-      <Link href="/about" aria-label="About and credits" title="About and credits" className={`${base} bg-white/10 text-white`}>
-        {ICONS.info}
-      </Link>
+      <Tip label={copied ? "Link copied" : "Share link"}>
+        <button onClick={share} aria-label={copied ? "Link copied" : "Share"} className={`${base} bg-white/10 text-white`}>
+          {copied ? ICONS.check : ICONS.share}
+        </button>
+      </Tip>
+      <Tip label="About and credits">
+        <Link href="/about" aria-label="About and credits" className={`${base} bg-white/10 text-white`}>
+          {ICONS.info}
+        </Link>
+      </Tip>
     </div>
   );
 }

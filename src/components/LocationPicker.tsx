@@ -14,6 +14,7 @@ export default function LocationPicker() {
   const [places, setPlaces] = useState<Place[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const seq = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const q = query.trim();
@@ -57,17 +58,28 @@ export default function LocationPicker() {
   return (
     <div className="pointer-events-auto w-72 max-w-[calc(100vw-1.5rem)]" data-testid="location-picker">
       <button
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setOpen((o) => !o);
+          // Focus after the panel becomes interactive.
+          window.setTimeout(() => inputRef.current?.focus(), 30);
+        }}
         aria-expanded={open}
         className="flex min-h-10 w-full items-center gap-2 rounded-xl bg-black/60 px-3 text-left text-sm text-white backdrop-blur hover:bg-black/70"
       >
         <span aria-hidden>📍</span>
         <span className="truncate" data-testid="location-label">{location.label}</span>
       </button>
-      {open && (
-        <div className="mt-2 rounded-xl bg-black/75 p-3 text-white backdrop-blur">
+      {/* Always mounted so the panel can slide: grid rows animate 0fr to 1fr. */}
+      <div
+        inert={!open}
+        className={`grid transition-[grid-template-rows,opacity,margin,visibility] duration-250 ease-out motion-reduce:transition-none ${
+          open ? "mt-2 grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="overflow-hidden rounded-xl">
+        <div className="bg-black/75 p-3 text-white backdrop-blur">
           <input
-            autoFocus
+            ref={inputRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -98,7 +110,8 @@ export default function LocationPicker() {
             Use my location
           </button>
         </div>
-      )}
+        </div>
+      </div>
     </div>
   );
 }
